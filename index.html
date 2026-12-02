@@ -119,10 +119,10 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 p-3 sm:p-4 max-w-[1600px] w-full mx-auto items-start">
+  <main class="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 p-3 sm:p-4 max-w-[1840px] w-full mx-auto items-start">
 
-    <!-- Right: Sticky SEM Column Canvas Viewport (7 cols on sm, 8 cols on lg) -->
-    <section class="sm:col-span-7 lg:col-span-8 sm:order-2 sm:sticky sm:top-16 flex flex-col gap-2.5">
+    <!-- Center: Sticky SEM Column Canvas Viewport -->
+    <section class="sm:col-span-7 lg:col-span-8 xl:col-span-6 sm:order-2 sm:sticky sm:top-16 flex flex-col gap-2.5">
       <!-- Live Telemetry Bar -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div class="bg-[#0d1424] border border-slate-800/90 rounded-xl p-2.5 flex flex-col justify-between">
@@ -209,8 +209,8 @@
       </div>
     </section>
 
-    <!-- Left: Collapsible Controls & Physics Inspector (5 cols on sm, 4 cols on lg) -->
-    <aside class="sm:col-span-5 lg:col-span-4 sm:order-1 flex flex-col gap-2.5">
+    <!-- Left: Collapsible Controls & Physics Inspector -->
+    <aside class="sm:col-span-5 lg:col-span-4 xl:col-span-3 sm:order-1 flex flex-col gap-2.5">
 
       <!-- 1. Optical Column Controls Card (Expanded by default) -->
       <details class="panel-card bg-[#0d1424] border border-slate-800/90 rounded-2xl shadow-xl overflow-hidden" open>
@@ -306,7 +306,26 @@
             <option value="Fe">Iron / Steel (Fe) — Structural Metal</option>
             <option value="Cu">Copper (Cu) — High Conductivity</option>
             <option value="Au">Gold (Au) — High-Z, Shallow Hemisphere</option>
+            <option value="CUSTOM">Custom Material (Enter Z & ρ)…</option>
           </select>
+
+          <!-- Custom Atomic Number (Z) & Density (ρ) Inputs -->
+          <div id="customMatInputs" class="hidden grid-cols-2 gap-2 bg-[#090e1a] border border-sky-500/30 rounded-xl p-2.5">
+            <div class="space-y-1">
+              <label for="inputCustomZ" class="block text-[10px] font-medium text-slate-400 uppercase">Atomic No. (Z)</label>
+              <input id="inputCustomZ" type="number" min="1" max="92" step="1" value="29"
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-sky-300 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="space-y-1">
+              <label for="inputCustomRho" class="block text-[10px] font-medium text-slate-400 uppercase">Density ρ (g/cm³)</label>
+              <input id="inputCustomRho" type="number" min="0.1" max="23" step="0.05" value="8.96"
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-amber-300 focus:outline-none focus:border-amber-400" />
+            </div>
+            <div id="customMatDerived" class="col-span-2 text-[10px] font-mono-tech text-slate-400 flex justify-between pt-1 border-t border-slate-800/80">
+              <span>Est. A ≈ 63.1 g/mol</span>
+              <span>Line: Kα (Ec ≈ 9.0 keV)</span>
+            </div>
+          </div>
 
           <!-- Physical Signal Depth & Width Breakdown (SE, BSE, Characteristic X-ray) -->
           <div class="grid grid-cols-3 gap-1.5 text-center">
@@ -462,6 +481,122 @@
       </details>
 
     </aside>
+
+    <!-- Right: Beam Physics Guide & Scientific References (Appended right-hand panel) -->
+    <aside class="sm:col-span-12 xl:col-span-3 sm:order-3 flex flex-col gap-2.5">
+      <div class="bg-[#0d1424] border border-slate-800/90 rounded-2xl shadow-xl p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <h2 class="text-sm font-semibold text-white">Beam Physics & Models</h2>
+          </div>
+          <span class="text-[10px] font-mono-tech text-slate-400 bg-slate-800/80 px-1.5 py-0.5 rounded">GUIDE</span>
+        </div>
+
+        <!-- Section 1: Helical Motion & Magnetic Lenses -->
+        <details class="panel-card bg-[#090e1a] border border-slate-800/80 rounded-xl overflow-hidden" open>
+          <summary class="px-3 py-2 flex items-center justify-between text-xs font-semibold text-sky-300 hover:bg-slate-800/30 transition">
+            <span>1. Helical Motion & Magnetic Lenses</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="px-3 pb-3 pt-1.5 border-t border-slate-800/60 text-[11px] text-slate-300 leading-relaxed space-y-1.5">
+            <p>
+              Current in the copper lens coils generates an axial magnetic field <strong>B</strong> (Ampère–Maxwell law). Off-axis electrons experience the <strong>Lorentz force</strong> <span class="font-mono-tech text-sky-300">F = −e(v × B)</span>:
+            </p>
+            <p>
+              Entering the lens, the radial fringe field <span class="font-mono-tech">Bᵣ</span> twists the electron sideways (<span class="font-mono-tech">v_θ</span>), and the axial bore field <span class="font-mono-tech">B_z</span> then pushes that rotating electron inward toward the axis. This <strong>Larmor rotation</strong> produces a stationary corkscrew trajectory inside each round lens.
+            </p>
+            <p class="text-slate-400">
+              In contrast, <strong>scan coils</strong> (dipoles) and <strong>stigmators</strong> (quadrupoles) apply purely <em>transverse</em> magnetic fields, bending or reshaping the beam without twisting it.
+            </p>
+          </div>
+        </details>
+
+        <!-- Section 2: Probe Spot Size vs. Voltage -->
+        <details class="panel-card bg-[#090e1a] border border-slate-800/80 rounded-xl overflow-hidden">
+          <summary class="px-3 py-2 flex items-center justify-between text-xs font-semibold text-emerald-300 hover:bg-slate-800/30 transition">
+            <span>2. Probe Diameter & Voltage (E₀)</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="px-3 pb-3 pt-1.5 border-t border-slate-800/60 text-[11px] text-slate-300 leading-relaxed space-y-1.5">
+            <p class="font-mono-tech text-[10px] bg-slate-900/90 border border-slate-800 rounded p-1.5 text-emerald-300 text-center">
+              d_p = √(d_g² + d_d² + d_c² + d_s²)
+            </p>
+            <p>
+              Higher accelerating voltage <span class="font-mono-tech">E₀</span> shrinks the probe by reducing <strong>chromatic aberration</strong> (<span class="font-mono-tech">d_c ∝ ΔE/E₀</span>), shortening the <strong>de Broglie wavelength</strong> (<span class="font-mono-tech">d_d ∝ 1/√E₀</span>), and increasing gun brightness (<span class="font-mono-tech">d_g ∝ 1/√E₀</span>).
+            </p>
+            <p class="text-slate-400">
+              However, higher <span class="font-mono-tech">E₀</span> also expands the subsurface interaction volume as <span class="font-mono-tech">E₀¹·⁶⁷</span>, trading surface sensitivity for a sharper incoming probe.
+            </p>
+          </div>
+        </details>
+
+        <!-- Section 3: Interaction Volume & Signal Depths -->
+        <details class="panel-card bg-[#090e1a] border border-slate-800/80 rounded-xl overflow-hidden" open>
+          <summary class="px-3 py-2 flex items-center justify-between text-xs font-semibold text-amber-300 hover:bg-slate-800/30 transition">
+            <span>3. Interaction Volume (SE, BSE, X-ray)</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="px-3 pb-3 pt-1.5 border-t border-slate-800/60 text-[11px] text-slate-300 leading-relaxed space-y-2">
+            <div>
+              <span class="font-semibold text-amber-300">Total Range (Kanaya–Okayama):</span>
+              <div class="font-mono-tech text-[10px] bg-slate-900/90 border border-slate-800 rounded p-1.5 text-amber-200 mt-1 text-center">
+                R_KO (µm) = 0.0276 · A · E₀¹·⁶⁷ / (Z⁰·⁸⁹ · ρ)
+              </div>
+            </div>
+            <ul class="space-y-1.5 list-disc pl-3.5">
+              <li>
+                <strong class="text-yellow-300">SE (~2–15 nm):</strong> Low-energy electrons (&lt;50 eV) have a very short inelastic mean free path (<span class="font-mono-tech">λ</span>). Maximum escape depth is <span class="font-mono-tech">~5λ</span>: 2–5 nm in metals, 10–15 nm in carbon/insulators, independent of <span class="font-mono-tech">E₀</span>.
+              </li>
+              <li>
+                <strong class="text-cyan-300">BSE (~0.16–0.26 R_KO):</strong> Elastically scattered electrons escaping from the upper ~20% of the range; yield <span class="font-mono-tech">η(Z)</span> rises strongly with atomic number (Reuter fit).
+              </li>
+              <li>
+                <strong class="text-indigo-300">Characteristic X-rays:</strong> Generated while electron energy stays above the shell edge <span class="font-mono-tech">E_c</span>: <span class="font-mono-tech text-[10px]">R_x = R_KO [1 − (E_c / E₀)¹·⁶⁷]</span>.
+              </li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- Section 4: References -->
+        <details class="panel-card bg-[#090e1a] border border-slate-800/80 rounded-xl overflow-hidden" open>
+          <summary class="px-3 py-2 flex items-center justify-between text-xs font-semibold text-slate-200 hover:bg-slate-800/30 transition">
+            <span>4. Scientific References</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <ol class="px-3 pb-3 pt-2 border-t border-slate-800/60 text-[10.5px] text-slate-400 leading-relaxed space-y-1.5 list-decimal pl-6">
+            <li>
+              Goldstein, J. I., Newbury, D. E., Michael, J. R., Ritchie, N. W. M., Scott, J. H. J., &amp; Joy, D. C. (2018). <em>Scanning Electron Microscopy and X-Ray Microanalysis</em> (4th ed.). Springer.
+            </li>
+            <li>
+              Reimer, L. (1998). <em>Scanning Electron Microscopy: Physics of Image Formation and Microanalysis</em> (2nd ed.). Springer.
+            </li>
+            <li>
+              Kanaya, K., &amp; Okayama, S. (1972). Penetration and energy-loss theory of electrons in solid targets. <em>J. Phys. D: Appl. Phys.</em>, 5(1), 43–58.
+            </li>
+            <li>
+              Seiler, H. (1983). Secondary electron emission in the scanning electron microscope. <em>J. Appl. Phys.</em>, 54(11), R1–R18.
+            </li>
+            <li>
+              Reuter, W. (1972). The ionization function and its application to the electron probe analysis of thin films. <em>Proc. 6th Int. Conf. X-Ray Optics &amp; Microanalysis</em>, 121–130.
+            </li>
+            <li>
+              Castaing, R. (1960). Electron probe microanalysis. <em>Advances in Electronics and Electron Physics</em>, 13, 317–386.
+            </li>
+          </ol>
+        </details>
+      </div>
+    </aside>
   </main>
 
   <script>
@@ -478,6 +613,8 @@
         stigX: 0,               // Quadrupole stigmator X (0°/90°, -100 to +100)
         stigY: 0,               // Quadrupole stigmator Y (±45°, -100 to +100)
         materialKey: 'Si',      // Selected specimen material
+        customZ: 29,            // Custom Atomic Number (1 - 92)
+        customRho: 8.96,        // Custom Density (g/cm^3)
         magSlider: 35,          // Magnification slider (1 - 100)
         autoScan: true,         // Automatic raster scanning
         manualDeflect: 0,       // -1 to +1
@@ -518,6 +655,46 @@
         Cu: { name: 'Copper',           symbol: 'Cu', Z: 29, A: 63.55,  rho: 8.96,  seDepthNm: 3,  xrayLine: 'Cu Kα', Ec: 8.979, tint: '#6b4433' },
         Au: { name: 'Gold',             symbol: 'Au', Z: 79, A: 196.97, rho: 19.32, seDepthNm: 2,  xrayLine: 'Au Mα', Ec: 2.206, tint: '#715b24' }
       };
+
+      // Returns either the selected preset material or dynamically derives physical properties for a custom (Z, rho)
+      function getActiveMaterial() {
+        if (state.materialKey !== 'CUSTOM') {
+          return materials[state.materialKey] || materials.Si;
+        }
+        const Z = Math.max(1, Math.min(92, Math.round(state.customZ || 14)));
+        const rho = Math.max(0.1, Math.min(23.0, Number(state.customRho) || 2.33));
+        // Empirical atomic weight fit A(Z) across the periodic table
+        const A = Z === 1 ? 1.008 : (1.98 * Z + 0.0068 * Z * Z);
+        // SE escape depth (~5*lambda_SE): ~10-15 nm for low-Z/insulators, ~2-5 nm for mid/high-Z metals
+        const seDepthNm = Math.max(2, Math.min(15, Math.round(16 / Math.pow(Z, 0.42))));
+
+        // Moseley's Law approximation for primary analytical X-ray line (Kα for Z<=32, Lα for 33-65, Mα for >65)
+        let xrayLine = 'Kα';
+        let Ec = 0.0136;
+        if (Z <= 32) {
+          xrayLine = `Z${Z} Kα`;
+          Ec = Math.max(0.05, 0.0115 * Math.pow(Math.max(1, Z - 1), 2));
+        } else if (Z <= 65) {
+          xrayLine = `Z${Z} Lα`;
+          Ec = Math.max(0.4, 0.0024 * Math.pow(Z - 7.4, 2));
+        } else {
+          xrayLine = `Z${Z} Mα`;
+          Ec = Math.max(1.2, 0.00075 * Math.pow(Z - 24, 2));
+        }
+
+        const tint = Z < 12 ? '#334155' : (Z < 40 ? '#475569' : '#635334');
+        return {
+          name: `Custom (Z=${Z})`,
+          symbol: `Z=${Z}`,
+          Z,
+          A,
+          rho,
+          seDepthNm,
+          xrayLine,
+          Ec,
+          tint
+        };
+      }
 
       // Physically accurate SE, BSE & Characteristic X-ray interaction volume models:
       // 1) Total range R_KO: Kanaya–Okayama (1972)
@@ -621,6 +798,10 @@
       const sliderStigX = document.getElementById('sliderStigX');
       const sliderStigY = document.getElementById('sliderStigY');
       const selectMaterial = document.getElementById('selectMaterial');
+      const customMatInputs = document.getElementById('customMatInputs');
+      const inputCustomZ = document.getElementById('inputCustomZ');
+      const inputCustomRho = document.getElementById('inputCustomRho');
+      const customMatDerived = document.getElementById('customMatDerived');
       const sliderMag = document.getElementById('sliderMag');
       const sliderDeflect = document.getElementById('sliderDeflect');
 
@@ -731,9 +912,14 @@
         valStigY.textContent = (state.stigY > 0 ? '+' : '') + state.stigY + '%';
 
         // Material interaction volume metrics
-        const mat = materials[state.materialKey] || materials.Si;
+        const mat = getActiveMaterial();
         const inter = computeInteractionPhysics(state.kv, mat);
-        matAtomicBadge.textContent = `${mat.symbol} • Z=${mat.Z}`;
+        matAtomicBadge.textContent = state.materialKey === 'CUSTOM'
+          ? `Custom • Z=${mat.Z}`
+          : `${mat.symbol} • Z=${mat.Z}`;
+        if (state.materialKey === 'CUSTOM' && customMatDerived) {
+          customMatDerived.innerHTML = `<span>Est. A ≈ ${mat.A.toFixed(1)} g/mol</span><span>${mat.xrayLine} (Ec ≈ ${mat.Ec.toFixed(2)} keV)</span>`;
+        }
         valSeDepth.textContent = `~${inter.seDepthNm} nm`;
         valBseDepth.textContent = formatMicrons(inter.bseDepthUm);
         valBseYield.textContent = `η = ${(inter.bseYield * 100).toFixed(1)}%`;
@@ -936,8 +1122,35 @@
       });
       selectMaterial.addEventListener('change', (e) => {
         state.materialKey = e.target.value;
+        if (customMatInputs) {
+          if (state.materialKey === 'CUSTOM') {
+            customMatInputs.classList.remove('hidden');
+            customMatInputs.classList.add('grid');
+          } else {
+            customMatInputs.classList.add('hidden');
+            customMatInputs.classList.remove('grid');
+          }
+        }
         updateMetrics();
       });
+      if (inputCustomZ) {
+        inputCustomZ.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val)) {
+            state.customZ = Math.max(1, Math.min(92, val));
+            updateMetrics();
+          }
+        });
+      }
+      if (inputCustomRho) {
+        inputCustomRho.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val)) {
+            state.customRho = Math.max(0.1, Math.min(23, val));
+            updateMetrics();
+          }
+        });
+      }
       document.getElementById('btnAutoStig').addEventListener('click', () => {
         state.stigX = 0;
         state.stigY = 0;
@@ -1311,7 +1524,7 @@
         const rAxis2 = Math.max(rWaist, Math.abs(ySample - yFocus2) * (rAtObj / Math.max(16, yFocus2 - yObjective)));
 
         // Material interaction physics for current kV & material
-        const mat = materials[state.materialKey] || materials.Si;
+        const mat = getActiveMaterial();
         const inter = computeInteractionPhysics(state.kv, mat);
 
         // Piecewise beam half-width r(y) along the column
