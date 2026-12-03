@@ -1513,17 +1513,17 @@
         const usableH = Math.max(260, canvasH - topPad - 54);
 
         const yCathode = topPad + usableH * 0.04;
-        const yAnode = topPad + usableH * 0.13;
-        const yCrossover1 = topPad + usableH * 0.17;
-        const yCond1 = topPad + usableH * 0.30;
-        const yCond2 = topPad + usableH * 0.45;
-        const yAperture = topPad + usableH * 0.57;
+        const yAnode = topPad + usableH * 0.11;
+        const yCrossover1 = topPad + usableH * 0.15;
+        const yCond1 = topPad + usableH * 0.25;
+        const yCond2 = topPad + usableH * 0.38;
+        const yAperture = topPad + usableH * 0.56;
         const yInLens = topPad + usableH * 0.605;
-        const yScanUpper = topPad + usableH * 0.65;
+        const yScanUpper = topPad + usableH * 0.655;
         const yScanLower = topPad + usableH * 0.72;
-        const yStigmator = topPad + usableH * 0.77;
-        const yObjective = topPad + usableH * 0.83;
-        const yBseDet = yObjective + 19;
+        const yStigmator = topPad + usableH * 0.76;
+        const yObjective = topPad + usableH * 0.80;
+        const yBseDet = yObjective + 18;
         const ySample = topPad + usableH * 0.96;
 
         // Chamber detector anchor positions
@@ -1558,15 +1558,15 @@
 
         // Deflection amplitude shrinks as magnification increases
         const deflectNorm = state.autoScan ? state.rasterX : (state.manualDeflect / 100);
-        const maxScanPx = (1 - magNorm * 0.82) * (colHalfW * 0.56);
+        const maxScanPx = (1 - magNorm * 0.82) * Math.min(colHalfW * 0.36, 30);
         const sampleHitOffsetX = deflectNorm * maxScanPx;
 
         // Crossover heights controlled by Condenser Lenses
-        const yCrossC1 = yCond1 + (yCond2 - yCond1) * (0.72 - condNorm * 0.34);
-        const yCrossC2 = yCond2 + (yAperture - yCond2) * (0.85 - condNorm * 0.36);
+        const yCrossC1 = yCond1 + (yCond2 - yCond1) * (0.68 - condNorm * 0.32);
+        const yCrossC2 = yCond2 + (yAperture - yCond2) * (0.48 - condNorm * 0.24);
 
-        // Aperture hole half-width in pixels
-        const rApHole = 5.5 + apNorm * 16.5;
+        // Aperture hole half-width in pixels (proportioned so straight continuation fits objective bore)
+        const rApHole = 3.0 + apNorm * 5.0;
 
         // Focal height of Objective Lens
         const yFocus = ySample - objError * 1.35;
@@ -1578,40 +1578,56 @@
         const yFocus1 = yFocus - stigMag * 28;
         const yFocus2 = yFocus + stigMag * 28;
 
-        // Compute beam center-line X(y) and half-width R(y) along the column
-        const steps = 130;
+        // Compute beam center-line X(y) and half-widths along the column
+        const steps = 140;
         const centerPts = [];
-        const leftPts = [];
-        const rightPts = [];
-        const unclippedR = [];
+        const fullLeftPts = [];
+        const fullRightPts = [];
+        const transLeftPts = [];
+        const transRightPts = [];
 
         const rGun = 12;
-        const rCross1 = 2.6;
-        const rAtC1 = 22 + (1 - condNorm) * 10;
-        const rAtC2 = 16 + (1 - condNorm) * 12;
-        const rAtApUnclipped = 14 + (1 - condNorm) * 18;
-        const rAtApClipped = Math.min(rAtApUnclipped, rApHole);
-        const rAtObj = Math.max(6, rAtApClipped * 1.35);
+        const rCross1 = 2.4;
+        const rAtC1 = 21 + (1 - condNorm) * 9;
+        const rCrossC1 = 1.8;
+        const rAtC2 = 15 + (1 - condNorm) * 10;
+        const rCrossC2 = 1.5;
+        const rAtApUnclipped = 7.5 + (1 - condNorm) * 11.5;
+        const isClipping = rAtApUnclipped > rApHole + 0.3;
+        const rAtApTrans = Math.min(rAtApUnclipped, rApHole);
+        const transFrac = rAtApTrans / Math.max(0.1, rAtApUnclipped);
 
-        // Double-deflection centerline pivot: bends outward at Scan Upper, bends back through Objective center
-        const pivotY = yObjective;
-        const slopeToSample = sampleHitOffsetX / Math.max(1, ySample - pivotY);
-        const xAtScanLower = -slopeToSample * (pivotY - yScanLower) * 0.85;
+        // Natural kink-free straight continuation of the transmitted cone from yCrossC2 through yAperture to yObjective
+        const rTransCrossC2 = rCrossC2 * transFrac;
+        const slopeTransBelowC2 = (rAtApTrans - rTransCrossC2) / Math.max(1, yAperture - yCrossC2);
+        const rAtObj = Math.min(22, rAtApTrans + slopeTransBelowC2 * (yObjective - yAperture));
 
-        function beamCenterX(y) {
-          if (y <= yScanUpper) return 0;
-          if (y <= yScanLower) {
-            const t = (y - yScanUpper) / (yScanLower - yScanUpper);
-            return xAtScanLower * (t * t);
-          }
-          if (y <= pivotY) {
-            const t = (y - yScanLower) / (pivotY - yScanLower);
-            return xAtScanLower * (1 - t);
-          }
-          return slopeToSample * (y - pivotY);
+        // C2-smooth double-deflection centerline:
+        // Upper coil kicks beam outward by dTheta1, lower coil kicks back by dTheta2
+        // so the exiting ray travels in a straight line directly through (0, yObjective) to (sampleHitOffsetX, ySample).
+        const d1 = yObjective - yScanUpper;
+        const d2 = yObjective - yScanLower;
+        const slopeToSample = sampleHitOffsetX / Math.max(1, ySample - yObjective);
+        const dTheta1 = -slopeToSample * d2 / Math.max(1, d1 - d2);
+        const dTheta2 =  slopeToSample * d1 / Math.max(1, d1 - d2);
+        const coilHalfH = Math.max(6, (yScanLower - yScanUpper) * 0.36);
+
+        // Exact analytical integral of a smoothstep transition over [y0 - h, y0 + h]
+        function smoothKickDisplacement(y, y0, h) {
+          if (y <= y0 - h) return 0;
+          if (y >= y0 + h) return y - y0;
+          const u = (y - (y0 - h)) / (2 * h); // 0..1
+          // Integral of (3u^2 - 2u^3) * 2h du = 2h * (u^3 - 0.5 u^4)
+          return 2 * h * (u * u * u - 0.5 * u * u * u * u);
         }
 
-        function beamRadiusAt(y, clipped) {
+        function beamCenterX(y) {
+          return dTheta1 * smoothKickDisplacement(y, yScanUpper, coilHalfH)
+               + dTheta2 * smoothKickDisplacement(y, yScanLower, coilHalfH);
+        }
+
+        // Full (unclipped) beam radius from Gun down to Aperture
+        function fullBeamRadiusAt(y) {
           if (y <= yCrossover1) {
             const t = Math.max(0, (y - yCathode) / (yCrossover1 - yCathode));
             return rGun * (1 - t) + rCross1 * t;
@@ -1622,42 +1638,50 @@
           }
           if (y <= yCrossC1) {
             const t = (y - yCond1) / (yCrossC1 - yCond1);
-            return rAtC1 * (1 - t) + 2.0 * t;
+            return rAtC1 * (1 - t) + rCrossC1 * t;
           }
           if (y <= yCond2) {
             const t = (y - yCrossC1) / (yCond2 - yCrossC1);
-            return 2.0 + (rAtC2 - 2.0) * t;
+            return rCrossC1 + (rAtC2 - rCrossC1) * t;
           }
           if (y <= yCrossC2) {
             const t = (y - yCond2) / (yCrossC2 - yCond2);
-            return rAtC2 * (1 - t) + 1.8 * t;
+            return rAtC2 * (1 - t) + rCrossC2 * t;
           }
-          if (y <= yAperture) {
-            const t = (y - yCrossC2) / (yAperture - yCrossC2);
-            return 1.8 + (rAtApUnclipped - 1.8) * t;
-          }
-          if (y <= yObjective) {
-            const rStart = clipped ? rAtApClipped : rAtApUnclipped;
-            const rEnd = clipped ? rAtObj : rAtApUnclipped * 1.35;
-            const t = (y - yAperture) / (yObjective - yAperture);
-            return rStart + (rEnd - rStart) * t;
-          }
-          // Objective to sample (converging to yFocus, then diverging if over-focused)
-          const rStart = clipped ? rAtObj : rAtApUnclipped * 1.35;
-          const distFocus = Math.max(10, yFocus - yObjective);
-          const frac = (y - yObjective) / distFocus;
-          return Math.max(rWaist, Math.abs(rStart * (1 - frac)));
+          const t = Math.min(1, (y - yCrossC2) / Math.max(1, yAperture - yCrossC2));
+          return rCrossC2 + (rAtApUnclipped - rCrossC2) * t;
         }
 
+        // Transmitted (kink-free) beam radius from Gun through Aperture, Objective, and Sample
+        function transmittedBeamRadiusAt(y) {
+          if (y <= yCrossC2) {
+            return fullBeamRadiusAt(y) * transFrac;
+          }
+          if (y <= yObjective) {
+            // Single straight line from yCrossC2 through (rAtApTrans, yAperture) to (rAtObj, yObjective)
+            const t = (y - yCrossC2) / Math.max(1, yObjective - yCrossC2);
+            return rTransCrossC2 + (rAtObj - rTransCrossC2) * t;
+          }
+          // Objective to sample (converging to yFocus, then diverging if over-focused)
+          const distFocus = Math.max(10, yFocus - yObjective);
+          const frac = (y - yObjective) / distFocus;
+          return Math.max(rWaist, Math.abs(rAtObj * (1 - frac)));
+        }
+
+        let apStepIdx = 0;
+        let crossC2StepIdx = 0;
         for (let i = 0; i <= steps; i++) {
           const y = yCathode + (i / steps) * (ySample - yCathode);
+          if (y <= yAperture) apStepIdx = i;
+          if (y <= yCrossC2) crossC2StepIdx = i;
           const cx = axisX + beamCenterX(y);
-          const rC = beamRadiusAt(y, true);
-          const rU = beamRadiusAt(y, false);
+          const rFull = fullBeamRadiusAt(y);
+          const rTrans = transmittedBeamRadiusAt(y);
           centerPts.push({ x: cx, y });
-          leftPts.push({ x: cx - rC, y });
-          rightPts.push({ x: cx + rC, y });
-          unclippedR.push(rU);
+          fullLeftPts.push({ x: cx - rFull, y });
+          fullRightPts.push({ x: cx + rFull, y });
+          transLeftPts.push({ x: cx - rTrans, y });
+          transRightPts.push({ x: cx + rTrans, y });
         }
 
         // Compute 3D astigmatic ellipse radii at the specimen plane
@@ -1685,99 +1709,99 @@
         const inter = computeInteractionPhysics(state.kv, mat);
 
         // ==========================================================
-        // WORLD-SPACE TRANSFORM (Zoom & Pan)
+        // ENTER WORLD-SPACE CAMERA TRANSFORM (ZOOM & PAN)
         // ==========================================================
         ctx.save();
         ctx.translate(canvasW / 2, canvasH / 2);
         ctx.scale(state.camZoom, state.camZoom);
         ctx.translate(-canvasW / 2 + state.camX, -canvasH / 2 + state.camY);
 
-        // Vacuum column walls
-        ctx.fillStyle = 'rgba(13, 20, 36, 0.55)';
+        // Vacuum Column Outer Walls & Central Optical Axis
+        ctx.save();
         ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.5;
-        drawRoundedRect(ctx, axisX - colHalfW, yCathode - 14, colHalfW * 2, ySample - yCathode + 54, 12);
-        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(axisX - colHalfW, yCathode - 12);
+        ctx.lineTo(axisX - colHalfW, yObjective + 14);
+        ctx.lineTo(axisX - colHalfW - 14, yObjective + 26);
+        ctx.lineTo(axisX - colHalfW - 14, ySample + 36);
+        ctx.moveTo(axisX + colHalfW, yCathode - 12);
+        ctx.lineTo(axisX + colHalfW, yObjective + 14);
+        ctx.lineTo(axisX + colHalfW + 14, yObjective + 26);
+        ctx.lineTo(axisX + colHalfW + 14, ySample + 36);
         ctx.stroke();
 
-        // Central optical axis
-        ctx.save();
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
         ctx.lineWidth = 1;
-        ctx.setLineDash([5, 5]);
+        ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.moveTo(axisX, yCathode - 10);
-        ctx.lineTo(axisX, ySample + 30);
+        ctx.moveTo(axisX, yCathode - 8);
+        ctx.lineTo(axisX, ySample);
         ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
 
-        // Optional Magnetic Field Lines (B-Fields) inside round lenses
+        // Optional Axial Magnetic Field Lines (B-Fields) inside Lenses
         if (state.showFields) {
-          const drawLensField = (yCenter, strength, color) => {
-            ctx.save();
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1;
-            ctx.globalAlpha = 0.25 + strength * 0.45;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+          ctx.lineWidth = 1;
+          [yCond1, yCond2, yObjective].forEach(ly => {
             [-1, 1].forEach(side => {
-              for (let k = 1; k <= 3; k++) {
+              for (let k = 1; k <= 2; k++) {
                 ctx.beginPath();
-                ctx.moveTo(axisX + side * (16 + k * 6), yCenter - 16);
-                ctx.bezierCurveTo(
-                  axisX + side * (6 + k * 3), yCenter - 8,
-                  axisX + side * (6 + k * 3), yCenter + 8,
-                  axisX + side * (16 + k * 6), yCenter + 16
-                );
+                ctx.ellipse(axisX + side * (16 + k * 6), ly, 6 + k * 5, 16 + k * 4, 0, 0, Math.PI * 2);
                 ctx.stroke();
               }
             });
-            ctx.restore();
-          };
-          drawLensField(yCond1, condNorm, '#38bdf8');
-          drawLensField(yCond2, condNorm, '#38bdf8');
-          drawLensField(yObjective, (state.objective - 30) / 70, '#34d399');
+          });
+          ctx.restore();
         }
 
         // ==========================================================
-        // BEAM ENVELOPE (Glowing Hourglass Cone)
+        // BEAM ENVELOPE (Glowing Hourglass Cone — Kink-Free Aperture)
         // ==========================================================
         if (state.showEnvelope) {
           ctx.save();
+          // 1. Blocked outer beam envelope (Gun -> Aperture plate, stops cleanly at yAperture)
+          if (isClipping) {
+            const blockedGrad = ctx.createLinearGradient(0, yCathode, 0, yAperture);
+            blockedGrad.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+            blockedGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.16)');
+            blockedGrad.addColorStop(1, 'rgba(251, 191, 36, 0.22)');
+
+            ctx.beginPath();
+            ctx.moveTo(fullLeftPts[0].x, fullLeftPts[0].y);
+            for (let i = 1; i <= apStepIdx; i++) ctx.lineTo(fullLeftPts[i].x, fullLeftPts[i].y);
+            ctx.lineTo(axisX - rAtApUnclipped, yAperture);
+            ctx.lineTo(axisX + rAtApUnclipped, yAperture);
+            for (let i = apStepIdx; i >= 0; i--) ctx.lineTo(fullRightPts[i].x, fullRightPts[i].y);
+            ctx.closePath();
+            ctx.fillStyle = blockedGrad;
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+
+          // 2. Transmitted inner beam envelope (passes cleanly through aperture hole with zero kink)
           const coneGrad = ctx.createLinearGradient(0, yCathode, 0, ySample);
-          coneGrad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
-          coneGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.28)');
-          coneGrad.addColorStop(1, 'rgba(125, 211, 252, 0.55)');
+          coneGrad.addColorStop(0, 'rgba(56, 189, 248, 0.38)');
+          coneGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.30)');
+          coneGrad.addColorStop(1, 'rgba(125, 211, 252, 0.56)');
 
           ctx.beginPath();
-          ctx.moveTo(leftPts[0].x, leftPts[0].y);
-          for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
-          for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+          ctx.moveTo(transLeftPts[0].x, transLeftPts[0].y);
+          for (let i = 1; i <= steps; i++) ctx.lineTo(transLeftPts[i].x, transLeftPts[i].y);
+          for (let i = steps; i >= 0; i--) ctx.lineTo(transRightPts[i].x, transRightPts[i].y);
           ctx.closePath();
           ctx.fillStyle = coneGrad;
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
           ctx.lineWidth = 1.1;
           ctx.stroke();
-
-          // Faint clipped outer electrons blocked at the objective aperture
-          if (rAtApUnclipped > rApHole + 0.5) {
-            ctx.fillStyle = 'rgba(251, 191, 36, 0.08)';
-            ctx.beginPath();
-            for (let i = 0; i <= steps; i++) {
-              const p = centerPts[i];
-              if (p.y < yCrossC2 || p.y > yAperture) continue;
-              const rx = p.x - unclippedR[i];
-              if (p.y <= yCrossC2 + 6) ctx.moveTo(rx, p.y);
-              else ctx.lineTo(rx, p.y);
-            }
-            for (let i = steps; i >= 0; i--) {
-              const p = centerPts[i];
-              if (p.y < yCrossC2 || p.y > yAperture) continue;
-              ctx.lineTo(p.x + unclippedR[i], p.y);
-            }
-            ctx.closePath();
-            ctx.fill();
-          }
           ctx.restore();
         }
 
@@ -1786,17 +1810,45 @@
         // ==========================================================
         if (state.showRays) {
           ctx.save();
-          const rayFracs = [-0.9, -0.55, -0.22, 0, 0.22, 0.55, 0.9];
-          rayFracs.forEach(f => {
+          // Outer rays that are blocked stop cleanly at the aperture plate
+          if (isClipping) {
+            const outerRayFracs = [-0.92, -0.68, 0.68, 0.92];
+            outerRayFracs.forEach(f => {
+              if (Math.abs(f) <= transFrac * 1.02) return;
+              ctx.beginPath();
+              for (let i = 0; i <= apStepIdx; i++) {
+                const c = centerPts[i];
+                const r = (fullRightPts[i].x - fullLeftPts[i].x) * 0.5;
+                const rx = c.x + f * r;
+                if (i === 0) ctx.moveTo(rx, c.y);
+                else ctx.lineTo(rx, c.y);
+              }
+              const xHit = axisX + f * rAtApUnclipped;
+              ctx.lineTo(xHit, yAperture);
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+              ctx.lineWidth = 0.75;
+              ctx.stroke();
+
+              // Small impact point where blocked ray terminates on the aperture foil
+              ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+              ctx.beginPath();
+              ctx.arc(xHit, yAperture - 1.5, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+
+          // Transmitted rays pass smoothly from gun through aperture hole to sample (zero kink)
+          const transRayFracs = [-0.88, -0.46, 0, 0.46, 0.88];
+          transRayFracs.forEach(f => {
             ctx.beginPath();
             for (let i = 0; i <= steps; i++) {
               const c = centerPts[i];
-              const r = (rightPts[i].x - leftPts[i].x) * 0.5;
+              const r = (transRightPts[i].x - transLeftPts[i].x) * 0.5;
               const rx = c.x + f * r;
               if (i === 0) ctx.moveTo(rx, c.y);
               else ctx.lineTo(rx, c.y);
             }
-            ctx.strokeStyle = f === 0 ? 'rgba(224, 242, 254, 0.45)' : 'rgba(56, 189, 248, 0.32)';
+            ctx.strokeStyle = f === 0 ? 'rgba(224, 242, 254, 0.48)' : 'rgba(56, 189, 248, 0.35)';
             ctx.lineWidth = f === 0 ? 1.0 : 0.75;
             ctx.stroke();
           });
@@ -1847,63 +1899,90 @@
             thetas[i] = thetas[i - 1] + lensFieldProfile(yMid) * dy * 0.095;
           }
 
-          // Draw two stationary helical paths (180 deg apart) with front/back 3D depth shading
-          const helixTracks = [
-            { phase: 0, frontColor: '#c084fc', backColor: 'rgba(192, 132, 252, 0.30)', dotColor: '#e9d5ff' },
-            { phase: Math.PI, frontColor: '#22d3ee', backColor: 'rgba(34, 211, 238, 0.30)', dotColor: '#cffafe' }
-          ];
-
-          helixTracks.forEach(track => {
-            for (let i = 1; i <= steps; i++) {
+          // Helper to draw a kink-free helical path along a given radius array over [iStart, iEnd]
+          function drawHelixSegment(leftArr, rightArr, iStart, iEnd, phase, frontColor, backColor, dotColor, rScale, opacityScale, showPackets) {
+            for (let i = iStart + 1; i <= iEnd; i++) {
               const p0 = centerPts[i - 1];
               const p1 = centerPts[i];
-              const r0 = (rightPts[i - 1].x - leftPts[i - 1].x) * 0.44;
-              const r1 = (rightPts[i].x - leftPts[i].x) * 0.44;
-              const a0 = thetas[i - 1] + track.phase;
-              const a1 = thetas[i] + track.phase;
+              const r0 = (rightArr[i - 1].x - leftArr[i - 1].x) * rScale;
+              const r1 = (rightArr[i].x - leftArr[i].x) * rScale;
+              const a0 = thetas[i - 1] + phase;
+              const a1 = thetas[i] + phase;
 
               const x0 = p0.x + Math.cos(a0) * r0;
               const x1 = p1.x + Math.cos(a1) * r1;
-              const zDepth = Math.sin((a0 + a1) * 0.5); // >0 in front of optical axis, <0 behind
+              const zDepth = Math.sin((a0 + a1) * 0.5);
 
               ctx.save();
+              ctx.globalAlpha = opacityScale;
               ctx.beginPath();
               ctx.moveTo(x0, p0.y);
               ctx.lineTo(x1, p1.y);
               if (zDepth >= 0) {
-                ctx.strokeStyle = track.frontColor;
-                ctx.lineWidth = 1.65;
+                ctx.strokeStyle = frontColor;
+                ctx.lineWidth = 1.6;
               } else {
-                ctx.strokeStyle = track.backColor;
-                ctx.lineWidth = 1.05;
+                ctx.strokeStyle = backColor;
+                ctx.lineWidth = 1.0;
                 ctx.setLineDash([2.5, 2.5]);
               }
               ctx.stroke();
               ctx.restore();
             }
 
-            // Animated electron packets gliding down the stationary helical track
-            const packetCount = 4;
-            for (let k = 0; k < packetCount; k++) {
-              const frac = ((state.time * 0.55 + k / packetCount) % 1);
-              const idxF = frac * steps;
-              const idx = Math.min(steps - 1, Math.floor(idxF));
-              const t = idxF - idx;
-              const y = centerPts[idx].y + (centerPts[idx + 1].y - centerPts[idx].y) * t;
-              const cx = centerPts[idx].x + (centerPts[idx + 1].x - centerPts[idx].x) * t;
-              const r = ((rightPts[idx].x - leftPts[idx].x) * 0.44) * (1 - t) +
-                        ((rightPts[idx + 1].x - leftPts[idx + 1].x) * 0.44) * t;
-              const ang = thetas[idx] + (thetas[idx + 1] - thetas[idx]) * t + track.phase;
-              const px = cx + Math.cos(ang) * r;
-              const front = Math.sin(ang) >= 0;
+            if (showPackets && iEnd > iStart) {
+              const span = iEnd - iStart;
+              const packetCount = Math.max(2, Math.round((span / steps) * 4));
+              for (let k = 0; k < packetCount; k++) {
+                const frac = ((state.time * 0.55 + k / packetCount) % 1);
+                const idxF = iStart + frac * span;
+                const idx = Math.min(iEnd - 1, Math.floor(idxF));
+                const t = idxF - idx;
+                const y = centerPts[idx].y + (centerPts[idx + 1].y - centerPts[idx].y) * t;
+                const cx = centerPts[idx].x + (centerPts[idx + 1].x - centerPts[idx].x) * t;
+                const r = ((rightArr[idx].x - leftArr[idx].x) * rScale) * (1 - t) +
+                          ((rightArr[idx + 1].x - leftArr[idx + 1].x) * rScale) * t;
+                const ang = thetas[idx] + (thetas[idx + 1] - thetas[idx]) * t + phase;
+                const px = cx + Math.cos(ang) * r;
+                const front = Math.sin(ang) >= 0;
 
-              ctx.save();
-              ctx.fillStyle = track.dotColor;
-              ctx.globalAlpha = front ? 0.95 : 0.4;
-              ctx.beginPath();
-              ctx.arc(px, y, front ? 2.5 : 1.7, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
+                ctx.save();
+                ctx.fillStyle = dotColor;
+                ctx.globalAlpha = (front ? 0.95 : 0.4) * opacityScale;
+                ctx.beginPath();
+                ctx.arc(px, y, front ? 2.4 : 1.6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            }
+          }
+
+          const helixTracks = [
+            { phase: 0, frontColor: '#c084fc', backColor: 'rgba(192, 132, 252, 0.30)', dotColor: '#e9d5ff' },
+            { phase: Math.PI, frontColor: '#22d3ee', backColor: 'rgba(34, 211, 238, 0.30)', dotColor: '#cffafe' }
+          ];
+
+          helixTracks.forEach(track => {
+            // If aperture clips outer electrons, show outer helical paths terminating cleanly on the aperture plate
+            if (isClipping) {
+              drawHelixSegment(
+                fullLeftPts, fullRightPts, 0, apStepIdx,
+                track.phase, track.frontColor, track.backColor, track.dotColor,
+                0.44, 0.42, true
+              );
+              // Fresh transmitted helical beam passing cleanly through the aperture hole to the sample (zero kink!)
+              drawHelixSegment(
+                transLeftPts, transRightPts, crossC2StepIdx, steps,
+                track.phase + 0.55, track.frontColor, track.backColor, track.dotColor,
+                0.44, 1.0, true
+              );
+            } else {
+              // Aperture wide open: single continuous helical beam from gun to sample
+              drawHelixSegment(
+                transLeftPts, transRightPts, 0, steps,
+                track.phase, track.frontColor, track.backColor, track.dotColor,
+                0.44, 1.0, true
+              );
             }
           });
         }
@@ -1912,6 +1991,7 @@
         // COLUMN HARDWARE COMPONENTS
         // ==========================================================
         const boreGap = 24;
+        const scanBoreGap = 30;
         const lensW = Math.max(26, colHalfW - boreGap - 14);
 
         // 1. Electron Gun (Cathode, Wehnelt, Anode)
@@ -1961,28 +2041,28 @@
 
         // 4. Double-Deflection Scan Coils & Quadrupole Stigmator
         const scanAct = Math.abs(deflectNorm);
-        drawCoilBlock(axisX - boreGap - 18, yScanUpper - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
-        drawCoilBlock(axisX + boreGap, yScanUpper - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
-        drawCoilBlock(axisX - boreGap - 18, yScanLower - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
-        drawCoilBlock(axisX + boreGap, yScanLower - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
+        drawCoilBlock(axisX - scanBoreGap - 18, yScanUpper - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
+        drawCoilBlock(axisX + scanBoreGap, yScanUpper - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
+        drawCoilBlock(axisX - scanBoreGap - 18, yScanLower - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
+        drawCoilBlock(axisX + scanBoreGap, yScanLower - 8, 18, 16, '', 'scancoils', '#c084fc', scanAct);
 
         ctx.save();
         ctx.fillStyle = state.selectedStage === 'scancoils' ? '#c084fc' : '#94a3b8';
         ctx.font = '600 8px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('SCAN COILS', axisX + boreGap + 22, (yScanUpper + yScanLower) / 2 + 3);
+        ctx.fillText('SCAN COILS', axisX + scanBoreGap + 22, (yScanUpper + yScanLower) / 2 + 3);
 
         // Quadrupole Stigmator ring
         const stigActive = stigMag > 0.04;
         ctx.fillStyle = stigActive ? 'rgba(244, 63, 94, 0.35)' : '#1e293b';
         ctx.strokeStyle = stigActive || state.selectedStage === 'stigmator' ? '#fb7185' : '#475569';
         ctx.lineWidth = 1.2;
-        drawRoundedRect(ctx, axisX - boreGap - 14, yStigmator - 5, 14, 10, 2);
+        drawRoundedRect(ctx, axisX - scanBoreGap - 14, yStigmator - 5, 14, 10, 2);
         ctx.fill(); ctx.stroke();
-        drawRoundedRect(ctx, axisX + boreGap, yStigmator - 5, 14, 10, 2);
+        drawRoundedRect(ctx, axisX + scanBoreGap, yStigmator - 5, 14, 10, 2);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = stigActive ? '#fda4af' : '#64748b';
-        ctx.fillText('STIG', axisX + boreGap + 18, yStigmator + 3);
+        ctx.fillText('STIG', axisX + scanBoreGap + 18, yStigmator + 3);
         ctx.restore();
 
         // 5. Objective Lens (Conical Polepieces)
